@@ -649,11 +649,11 @@
     byId('composer-hint').textContent = meeting
       ? state.turns + '턴 회의 · 메타 뮤즈가 먼저 제안하고 ' + (state.turns - 1) + '턴 더 주고받아요 (약 ' +
         Math.round(state.turns * 2.5) + '분)'
-      : '메타 뮤즈에게 한 번 묻고 답을 기다려요.';
+      : '한 번 묻고 답을 기다려요.';
 
     byId('chat-input').placeholder = meeting
-      ? state.turns + '턴 회의 주제를 적어 주세요. 예: 12월 고객 리뷰 이벤트 기획'
-      : '메타 뮤즈에게 한 번 물어볼 내용을 적어 주세요.';
+      ? state.turns + '턴 회의 주제를 적어 주세요.'
+      : '질문을 적어 주세요.';
   }
 
   function setChatStatus(text, kind) {
