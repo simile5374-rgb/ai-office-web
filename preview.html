@@ -46,6 +46,7 @@
 
       const params = new URLSearchParams(location.search);
       const tab = params.get('tab') === 'orders' ? 'orders' : 'chat';
+      const nativeFetch = window.fetch.bind(window);
 
       document.querySelectorAll('.preview-links a').forEach((link) => {
         if (link.dataset.tab === tab) link.classList.add('is-current');
@@ -145,7 +146,8 @@
       };
 
       // 3) 실제 index.html의 마크업을 그대로 가져와 app.js로 렌더링
-      fetch('index.html', { cache: 'no-store' })
+      //    (아래 fetch 대체보다 먼저, 원래 fetch로 가져옵니다)
+      nativeFetch('index.html', { cache: 'no-store' })
         .then((response) => response.text())
         .then((html) => {
           const parsed = new DOMParser().parseFromString(html, 'text/html');
