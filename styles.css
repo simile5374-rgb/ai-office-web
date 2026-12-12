@@ -801,12 +801,14 @@ button {
 
 .composer-top .segmented {
   flex: 1 1 180px;
+  max-width: 340px;
 }
 
 .pills {
   display: flex;
   gap: 5px;
   flex: 0 0 auto;
+  margin-left: auto;
 }
 
 .pill {

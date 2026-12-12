@@ -15,6 +15,7 @@ GitHub Pages(Public)에 그대로 올릴 수 있는 정적 사이트이며, 서�
 | `styles.css` | 3인 색 구분(노랑·민트·연보라), 390px까지 반응형 |
 | `app.js` | 인증·폴링·말풍선 렌더·ack·회의 토글 |
 | `config.js` | `GOOGLE_CLIENT_ID`, `RELAY_BASE_URL` (공개 값만) |
+| `preview.html` | 서버·로그인 없이 보는 디자인 미리보기(샘플 데이터) |
 
 ## 설정 (배포 전 2개 값)
 
@@ -81,6 +82,15 @@ git push origin main
 python3 -m http.server 8080
 # http://localhost:8080
 ```
+
+## 디자인 미리보기 (서버·로그인 없이)
+
+`preview.html`은 **샘플 데이터만으로 화면을 그리는 미리보기 페이지**입니다.
+실제 로그인·릴레이를 쓰지 않으며, `index.html` 마크업을 그대로 불러와 `app.js`로 렌더링합니다.
+
+- `?tab=orders` · `?tab=chat` 으로 탭을 고를 수 있습니다.
+- 상단에 `미리보기 · 샘플 데이터` 배너가 항상 보입니다.
+- 실제 동작 확인은 `config.js`를 채운 뒤 Google 로그인으로 합니다.
 
 ## 보안 메모
 
