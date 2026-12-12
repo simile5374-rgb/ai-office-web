@@ -4,7 +4,8 @@
 GitHub Pages(Public)에 그대로 올릴 수 있는 정적 사이트이며, 서버는
 [`ai-office-relay`](https://github.com/simile5374-rgb/ai-office-relay)(Private · Render 무료)가 맡습니다.
 
-- 주소: **https://simile5374-rgb.github.io/ai-office-web/**
+- 주소: **https://simile5374-rgb.github.io/ai-office-web/** (저장소 Settings → Pages에서 한 번 켜면 열립니다)
+- 미리보기: `https://raw.githack.com/simile5374-rgb/ai-office-web/main/preview.html?tab=chat` (샘플 데이터)
 - 비밀값은 이 저장소에 없습니다. `config.js`에는 공개 값 두 개만 들어갑니다.
 
 ## 파일
