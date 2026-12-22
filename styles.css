@@ -528,7 +528,22 @@ button {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px 8px;
+}
+
+.order-direction {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-width: 0;
+}
+
+.order-arrow {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
 }
 
 .order-target {
@@ -551,6 +566,11 @@ button {
   color: var(--lav-ink);
 }
 
+.order-target.tone-me {
+  background: #fff4bf;
+  color: #6b5400;
+}
+
 .order-time {
   font-size: 11px;
   color: var(--muted);
@@ -568,6 +588,26 @@ button {
   padding-top: 9px;
   font-size: 13.5px;
   color: #333d4b;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reply-head {
+  font-size: 11px;
+  font-weight: 800;
+  margin-bottom: 4px;
+  color: var(--muted);
+}
+
+.reply-head.tone-pickle {
+  color: var(--mint-ink);
+}
+
+.reply-head.tone-muse {
+  color: var(--lav-ink);
+}
+
+.reply-text {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

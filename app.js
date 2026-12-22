@@ -20,11 +20,41 @@
   const CHAT_POLL_MS = 28000;
   const ALLOWED_TURNS = [4, 6, 8];
 
-  const SPEAKERS = {
-    web: { name: '메타 뮤즈', avatar: '🎼', tone: 'muse' },
-    'agent-room': { name: '메타 뮤즈', avatar: '🎼', tone: 'muse' },
+  /* ── 3인 구분과 발신자 판별 ──────────────────────────────
+   * 릴레이의 `source`는 "누구 몫(답변할 쪽)"이라서 그 값만으로는 메시지를 남긴 쪽이 보이지 않는다.
+   *   - web        : 웹에서 메타 뮤즈에게 보낸 질문 → 발신 나(웹), 답변 메타 뮤즈
+   *   - pickle     : 피클 AI 몫 → 보통 웹에서 보낸 질문(발신 나). 메타 뮤즈가 피클에게
+   *                  남긴 메시지도 이 source로 들어올 수 있다.
+   *   - agent-room : 보통 피클 AI가 메타 뮤즈에게 보낸 지시. 다만 메타 뮤즈가 피클에게
+   *                  말을 건 메시지도 같은 source로 들어오므로, '피클 …' 호칭으로 시작하면
+   *                  발신 메타 뮤즈·대상 피클 AI로 해석한다.
+   */
+  const PARTIES = {
+    me: { name: '나(웹)', avatar: '🙋', tone: 'me' },
     pickle: { name: '피클 AI', avatar: '🥒', tone: 'pickle' },
+    muse: { name: '메타 뮤즈', avatar: '🎼', tone: 'muse' },
   };
+
+  function addressesPickle(message) {
+    const head = String(message || '').trim().slice(0, 40);
+    return /^(?:안녕(?:하세요)?\s*[!,·~\s]*)?피클(?:\s*님|\s*아|\s*야|\s*에게|\s*한테)?(?=[\s,!?~.:·-]|$)/.test(head);
+  }
+
+  // 이 항목을 답할 쪽(누구 몫인지) — 매뉴얼 기준으로 source='pickle'만 피클 AI 몫이다.
+  function sourceParty(source) {
+    return source === 'pickle' ? PARTIES.pickle : PARTIES.muse;
+  }
+
+  // 항목의 발신자·대상(답을 기다리는 쪽)·답변자를 돌려준다.
+  // 답변자는 릴레이 기준(누구 몫인지 source)이라 메타 뮤즈가 자기 메시지에 단
+  // 답(예: 폴러가 같은 source 항목에 답을 단 경우)도 실제 작성자대로 표시된다.
+  function resolveParties(item) {
+    const answerer = sourceParty(item.source);
+    if (item.source === 'web') return { sender: PARTIES.me, recipient: answerer, answerer: answerer };
+    if (addressesPickle(item.message)) return { sender: PARTIES.muse, recipient: PARTIES.pickle, answerer: answerer };
+    if (item.source === 'pickle') return { sender: PARTIES.me, recipient: answerer, answerer: answerer };
+    return { sender: PARTIES.pickle, recipient: answerer, answerer: answerer };
+  }
 
   const state = {
     token: '',
@@ -407,11 +437,18 @@
   }
 
   function orderNode(item) {
-    const speaker = SPEAKERS[item.source] || SPEAKERS.web;
+    const { sender, recipient, answerer } = resolveParties(item);
     const node = el('li', { class: 'card order-card' });
 
     const top = el('div', { class: 'order-top' });
-    top.appendChild(el('span', { class: 'order-target tone-' + speaker.tone }, speaker.avatar + ' ' + speaker.name));
+    const direction = el('div', {
+      class: 'order-direction',
+      'aria-label': sender.name + ' → ' + recipient.name,
+    });
+    direction.appendChild(el('span', { class: 'order-target tone-' + sender.tone }, sender.avatar + ' ' + sender.name));
+    direction.appendChild(el('span', { class: 'order-arrow', 'aria-hidden': 'true' }, '→'));
+    direction.appendChild(el('span', { class: 'order-target tone-' + recipient.tone }, recipient.avatar + ' ' + recipient.name));
+    top.appendChild(direction);
     top.appendChild(el('span', { class: 'order-time' }, timeLabel(item.created_at)));
     node.appendChild(top);
 
@@ -419,9 +456,12 @@
 
     const replyBox = el('div', { class: 'order-reply' });
     if (item.reply) {
-      replyBox.appendChild(el('div', {}, item.reply));
+      replyBox.appendChild(
+        el('div', { class: 'reply-head tone-' + answerer.tone }, answerer.avatar + ' ' + answerer.name + ' 답변')
+      );
+      replyBox.appendChild(el('div', { class: 'reply-text' }, item.reply));
     } else {
-      replyBox.appendChild(el('span', { class: 'waiting' }, speaker.name + ' 답을 기다리는 중'));
+      replyBox.appendChild(el('span', { class: 'waiting' }, recipient.name + ' 답을 기다리는 중'));
     }
     node.appendChild(replyBox);
 
@@ -508,29 +548,72 @@
     const blocks = [];
     let order = 0;
     (items || []).forEach((item) => {
-      const speaker = SPEAKERS[item.source] || SPEAKERS.web;
       const turn = Number(item.turn_index || 0);
       const maxTurns = Number(item.max_turns || 0);
       const inMeeting = Boolean(item.meeting_id) && turn > 0 && maxTurns > 0;
-      const badge = inMeeting ? turn + '/' + maxTurns : '';
 
-      if (inMeeting && turn >= 2) {
-        blocks.push({
-          kind: 'relay',
-          id: item.id + ':relay',
-          order: order++,
-          at: item.created_at,
-          done: item.status === 'done',
-          text: relayText(item, speaker),
-        });
-      } else {
+      if (inMeeting) {
+        // 회의 턴: source가 그 턴을 답하는 쪽이다.
+        const speaker = sourceParty(item.source);
+        const badge = turn + '/' + maxTurns;
+        if (turn >= 2) {
+          blocks.push({
+            kind: 'relay',
+            id: item.id + ':relay',
+            order: order++,
+            at: item.created_at,
+            done: item.status === 'done',
+            text: relayText(item, speaker),
+          });
+        } else {
+          blocks.push({
+            kind: 'me',
+            id: item.id + ':q',
+            order: order++,
+            at: item.created_at,
+            text: questionText(item),
+            badge: badge,
+          });
+        }
+
+        if (item.reply) {
+          blocks.push({
+            kind: 'them',
+            id: item.id + ':a',
+            order: order++,
+            at: item.replied_at || item.created_at,
+            text: item.reply,
+            badge: badge,
+            name: speaker.name,
+            avatar: speaker.avatar,
+            tone: speaker.tone,
+            ackId: item.id,
+            acked: Boolean(item.acked),
+          });
+        }
+        return;
+      }
+
+      // 1회 질문·지시: 메시지를 남긴 쪽과 답할 쪽을 나눠 그린다.
+      const { sender, answerer } = resolveParties(item);
+      if (sender === PARTIES.me) {
         blocks.push({
           kind: 'me',
           id: item.id + ':q',
           order: order++,
           at: item.created_at,
-          text: questionText(item),
-          badge: badge,
+          text: item.message || '',
+        });
+      } else {
+        blocks.push({
+          kind: 'them',
+          id: item.id + ':q',
+          order: order++,
+          at: item.created_at,
+          text: item.message || '',
+          name: sender.name,
+          avatar: sender.avatar,
+          tone: sender.tone,
         });
       }
 
@@ -541,10 +624,9 @@
           order: order++,
           at: item.replied_at || item.created_at,
           text: item.reply,
-          badge: badge,
-          name: speaker.name,
-          avatar: speaker.avatar,
-          tone: speaker.tone,
+          name: answerer.name,
+          avatar: answerer.avatar,
+          tone: answerer.tone,
           ackId: item.id,
           acked: Boolean(item.acked),
         });
