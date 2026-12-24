@@ -48,8 +48,22 @@
   // 항목의 발신자·대상(답을 기다리는 쪽)·답변자를 돌려준다.
   // 답변자는 릴레이 기준(누구 몫인지 source)이라 메타 뮤즈가 자기 메시지에 단
   // 답(예: 폴러가 같은 source 항목에 답을 단 경우)도 실제 작성자대로 표시된다.
+  // item.sender('me' | 'pickle' | 'muse')가 있으면 그 값으로 발신자를 정하고,
+  // 없을 때만(예전 데이터·필드를 생략한 클라이언트) 기존 추론을 쓴다.
+  const EXPLICIT_SENDERS = { me: PARTIES.me, pickle: PARTIES.pickle, muse: PARTIES.muse };
+
   function resolveParties(item) {
     const answerer = sourceParty(item.source);
+    const explicit = item && Object.prototype.hasOwnProperty.call(EXPLICIT_SENDERS, item.sender) ? EXPLICIT_SENDERS[item.sender] : null;
+    if (explicit) {
+      // 발신자와 답변할 쪽이 같게 들어온 경우(예: 메타 뮤즈가 agent-room으로 보낸 메시지)는
+      // 상대를 대상으로 본다.
+      let recipient = answerer;
+      if (explicit === answerer) {
+        recipient = explicit === PARTIES.pickle ? PARTIES.muse : PARTIES.pickle;
+      }
+      return { sender: explicit, recipient: recipient, answerer: answerer };
+    }
     if (item.source === 'web') return { sender: PARTIES.me, recipient: answerer, answerer: answerer };
     if (addressesPickle(item.message)) return { sender: PARTIES.muse, recipient: PARTIES.pickle, answerer: answerer };
     if (item.source === 'pickle') return { sender: PARTIES.me, recipient: answerer, answerer: answerer };
@@ -508,7 +522,7 @@
     try {
       const data = await api('/api/muse-chat/send', {
         method: 'POST',
-        body: { message: text, meeting_turns: 1, source: state.orderTarget },
+        body: { message: text, meeting_turns: 1, source: state.orderTarget, sender: 'me' },
       });
       input.value = '';
       upsertFeedItem(data.item);
@@ -782,6 +796,7 @@
           message: text,
           meeting_turns: meeting ? state.turns : 1,
           source: meeting ? 'web' : state.chatTarget,
+          sender: 'me',
         },
       });
       input.value = '';
