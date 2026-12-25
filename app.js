@@ -26,8 +26,9 @@
    *   - pickle     : 피클 AI 몫 → 보통 웹에서 보낸 질문(발신 나). 메타 뮤즈가 피클에게
    *                  남긴 메시지도 이 source로 들어올 수 있다.
    *   - agent-room : 보통 피클 AI가 메타 뮤즈에게 보낸 지시. 다만 메타 뮤즈가 피클에게
-   *                  말을 건 메시지도 같은 source로 들어오므로, '피클 …' 호칭으로 시작하면
-   *                  발신 메타 뮤즈·대상 피클 AI로 해석한다.
+   *                  말을 건 메시지도 같은 source로 들어오므로, '피클 …' 호칭으로 시작하거나
+   *                  본문에 '피클이 해줘/진행/처리'·'피클한테'·'피클에게'처럼 피클에게
+   *                  요청·전달하는 표현이 있으면 발신 메타 뮤즈·대상 피클 AI로 해석한다.
    */
   const PARTIES = {
     me: { name: '나(웹)', avatar: '🙋', tone: 'me' },
@@ -35,9 +36,39 @@
     muse: { name: '메타 뮤즈', avatar: '🎼', tone: 'muse' },
   };
 
+  // 피클에게 요청하는 꼬리말(부탁·명령형)과, 짧게 던지는 지시형.
+  // "피클이 ~했습니다" 같은 보고 문장은 요청으로 보지 않는다.
+  const PICKLE_REQUEST_TAIL = /(?:해\s*줘|해\s*주세요|해\s*주십시오|해\s*주시|해\s*줄래|해\s*줄\s*수|해\s*줘요|해\s*봐|해\s*주라|해\s*줬으면|해\s*주면|해\s*주기|해\s*주도록|해\s*주겠|해\s*주는\s*거|부탁(?:해|드려|드립니다)|맡아\s*줘|맡겨|보내\s*줘|전달해\s*줘|알려\s*줘|넘겨\s*줘)/;
+  const PICKLE_TERSE_TAIL = /^(?:좀\s*)?(?:(?:진행|처리|확인|응모|제출|조회|정리|검토|조사|대행|해결|연결|실행|전달|알아봐)\s*해|해|진행|처리|확인|맡아|부탁|대행|응모|제출|조회|정리|검토|조사|찾아|알아봐|연결|실행|보내|전달|해결)(?=$|[\s,;:·~])/;
+  const PICKLE_REPORT_TAIL = /^(?:완료|했|됐|되었|되|돼|중|결과|내역|목록|사항|요청|예정|가능|필요|건|할|하는|한|된|해서|하여|둔|둬|놓|놨|온|본|봤|줬|준|줄|주는|드렸|드립|보냈|보냄|시켰|맡겼)/;
+
+  function isPickleRequestTail(tail) {
+    if (PICKLE_REQUEST_TAIL.test(tail)) return true;
+    const terse = PICKLE_TERSE_TAIL.exec(tail);
+    if (!terse) return false;
+    const after = tail.slice(terse[0].length).replace(/^\s+/, '');
+    return !PICKLE_REPORT_TAIL.test(after);
+  }
+
   function addressesPickle(message) {
-    const head = String(message || '').trim().slice(0, 40);
-    return /^(?:안녕(?:하세요)?\s*[!,·~\s]*)?피클(?:\s*님|\s*아|\s*야|\s*에게|\s*한테)?(?=[\s,!?~.:·-]|$)/.test(head);
+    const text = String(message || '').trim();
+    if (!text) return false;
+
+    // 1) 문장 맨 앞에서 피클을 부르는 호칭 (전체 문장의 앞부분 기준)
+    if (/^(?:안녕(?:하세요)?\s*[!,·~]?\s*)*피클(?:\s*님|\s*아|\s*야)?(?=[\s,!?~.:·-]|$)/.test(text)) return true;
+
+    // 2) 본문에서 피클을 전달 대상으로 지목하는 표현
+    if (/피클\s*(?:에게|한테|께)/.test(text)) return true;
+
+    // 3) 본문 중간의 "피클이 해줘/해/진행/처리" 같은 요청 (보고 문장은 제외)
+    const mention = /피클(?:\s*님|\s*아|\s*야)?(?:이|가|은|는)?\s*/g;
+    let m;
+    while ((m = mention.exec(text)) !== null) {
+      const rest = text.slice(m.index + m[0].length);
+      const tail = rest.split(/[.!?\n]/, 1)[0].slice(0, 60).trim();
+      if (tail && isPickleRequestTail(tail)) return true;
+    }
+    return false;
   }
 
   // 이 항목을 답할 쪽(누구 몫인지) — 매뉴얼 기준으로 source='pickle'만 피클 AI 몫이다.
